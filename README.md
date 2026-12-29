@@ -129,6 +129,10 @@ Syntax:
 myapp @/path/to/paramfile
 ```
 
+Empty lines and lines beginning with `#` are skipped. Files may reference other files, but not themselves; each parser reads at most 256 files and 16 Mi characters.
+
+> **Security:** whoever supplies the arguments chooses which files are read, and their contents can appear in results. Don't enable `AllowParamFiles` in privileged applications that accept arguments from untrusted users.
+
 ### The standard getopt shortopt-string format is supported:
 
 `:` denotes a **required** argument!
@@ -142,9 +146,9 @@ getopt.ShortOpts = "abC:dE:f:GhIjkLmnop:q:r;";
 ```
 
 #### POSIXly correct behaviour
-If `getopt.ShortOpts` is prefixed by a `+`, or the environment variable `POSIXLY_CORRECT` is set, then getopt.net will stop processing more options as soon when the first non-option string is found.
+If `getopt.ShortOpts` is prefixed by a `+`, or the environment variable `POSIXLY_CORRECT` is set, then getopt.net will stop processing more options as soon when the first non-option string is found. That string and everything after it are returned with the value `1`.
 
-If `getopt.ShortOpts` is prefixed by a `-`, then each non-option string will be treated as if it were the argument to an option with the value `1`.
+If `getopt.ShortOpts` is prefixed by a `-`, then each non-option string will be treated as if it were the argument to an option with the value `1`. This prefix takes precedence over `POSIXLY_CORRECT`.
 
 
 ### Customisation is available with long opts:
@@ -354,7 +358,7 @@ Errors expose `Kind`, `Name`, `Value` and `PossibleCommands`. Unknown options an
 - Repeated scalar values use the last occurrence. `T[]` and `List<T>` collect occurrences after initialized defaults, without splitting commas.
 - Supported values include strings, primitive numbers, booleans, enums, `Guid`, `DateTime`, `DateTimeOffset`, `TimeSpan`, nullable forms and types with string-capable `TypeConverter` implementations. Conversion uses invariant culture; enum names ignore case.
 - Bind non-options with `AddArguments` or `[CliArguments]` on a `string[]`. Unbound non-options are errors. `--` ends option parsing by default.
-- Configure `AllowWindowsConventions`, `AllowPowershellConventions`, `AllowParamFiles`, `CaseInsensitiveMatching` and `DoubleDashStopsParsing` through `ParserSettings`. Short aliases remain case-sensitive. Existing parameter-file ordering and `POSIXLY_CORRECT` behavior are retained.
+- Configure `AllowWindowsConventions`, `AllowPowershellConventions`, `AllowParamFiles`, `CaseInsensitiveMatching` and `DoubleDashStopsParsing` through `ParserSettings`. Short aliases remain case-sensitive. Parameter-file arguments are parsed after the command-line options. `POSIXLY_CORRECT` has no effect on typed parsers, which accept options and operands in any order.
 - Each parse creates fresh models and copies the input array. Built parsers can be reused concurrently; later builder or settings changes do not affect them. Application-provided constructors, setters and converters remain responsible for their own external side effects.
 
 For example, enable alternate conventions identically for either declaration style:

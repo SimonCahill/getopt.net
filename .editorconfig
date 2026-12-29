@@ -9,11 +9,20 @@ insert_final_newline = true
 trim_trailing_whitespace = true
 max_line_length = 180
 
+# JavaScript, TypeScript and PHP: Shared indentation
+[*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,php}]
+indent_style = space
+indent_size = 4
+tab_width = 4
+
 # C# files: Specific guidelines
 [*.cs]
 # --- BRACE STYLE (K&R / 1TBS) ---
 # Enforce braces on the same line for everything
 csharp_new_line_before_open_brace = none
+# Keep empty method and constructor bodies on the declaration line: `Method() { }`
+resharper_csharp_empty_block_style = together_same_line
+resharper_csharp_space_within_empty_braces = true
 # Keep else, catch, and finally on the same line as the closing brace
 csharp_new_line_before_else = false
 csharp_new_line_before_catch = false
@@ -21,6 +30,8 @@ csharp_new_line_before_finally = false
 # Attach inheritance/interface colons to the declared type: `class Service: IService`
 csharp_space_before_colon_in_inheritance_clause = false
 csharp_space_after_colon_in_inheritance_clause = true
+# Attach other colons, including constructor initializers: `Ctor(): base()`
+resharper_csharp_space_before_colon = false
 
 # --- PRIMARY CONSTRUCTOR PARAMETERS ---
 # Keep class/record primary-constructor parameters on one line when the declaration fits max_line_length.
@@ -28,8 +39,8 @@ resharper_csharp_wrap_primary_constructor_parameters_style = wrap_if_long
 resharper_csharp_max_primary_constructor_parameters_on_line = 100
 resharper_csharp_keep_existing_primary_constructor_declaration_parens_arrangement = false
 resharper_csharp_wrap_before_primary_constructor_declaration_lpar = false
-resharper_csharp_wrap_after_primary_constructor_declaration_lpar = false
-resharper_csharp_wrap_before_primary_constructor_declaration_rpar = false
+resharper_csharp_wrap_after_primary_constructor_declaration_lpar = true
+resharper_csharp_wrap_before_primary_constructor_declaration_rpar = true
 
 # --- BLANK-LINE PADDING ---
 # Pad the contents of namespaces and types (including classes, structs, records, and interfaces).
@@ -88,11 +99,28 @@ dotnet_naming_symbols.interfaces_group.applicable_accessibilities = *
 
 dotnet_naming_symbols.instance_fields_group.applicable_kinds = field
 dotnet_naming_symbols.instance_fields_group.applicable_accessibilities = *
-dotnet_naming_symbols.instance_fields_group.required_modifiers = instance
+dotnet_naming_symbols.instance_fields_group.resharper_applicable_kinds = field
+dotnet_naming_symbols.instance_fields_group.resharper_required_modifiers = instance
+
+# ReSharper treats readonly fields as a distinct kind, so give readonly
+# instance fields an explicit symbol group rather than relying on `field`.
+dotnet_naming_symbols.readonly_instance_fields_group.applicable_kinds = field
+dotnet_naming_symbols.readonly_instance_fields_group.applicable_accessibilities = *
+dotnet_naming_symbols.readonly_instance_fields_group.required_modifiers = readonly
+dotnet_naming_symbols.readonly_instance_fields_group.resharper_applicable_kinds = readonly_field
+dotnet_naming_symbols.readonly_instance_fields_group.resharper_required_modifiers = instance
 
 dotnet_naming_symbols.static_fields_group.applicable_kinds = field
 dotnet_naming_symbols.static_fields_group.applicable_accessibilities = *
 dotnet_naming_symbols.static_fields_group.required_modifiers = static
+dotnet_naming_symbols.static_fields_group.resharper_applicable_kinds = field
+dotnet_naming_symbols.static_fields_group.resharper_required_modifiers = static
+
+dotnet_naming_symbols.static_readonly_fields_group.applicable_kinds = field
+dotnet_naming_symbols.static_readonly_fields_group.applicable_accessibilities = *
+dotnet_naming_symbols.static_readonly_fields_group.required_modifiers = static, readonly
+dotnet_naming_symbols.static_readonly_fields_group.resharper_applicable_kinds = readonly_field
+dotnet_naming_symbols.static_readonly_fields_group.resharper_required_modifiers = static
 
 dotnet_naming_symbols.constants_group.applicable_kinds = field, local
 dotnet_naming_symbols.constants_group.applicable_accessibilities = *
@@ -110,9 +138,19 @@ dotnet_naming_rule.instance_fields_must_be_m_camelCase.symbols = instance_fields
 dotnet_naming_rule.instance_fields_must_be_m_camelCase.style = instance_field_style
 dotnet_naming_rule.instance_fields_must_be_m_camelCase.severity = error
 
+dotnet_naming_rule.readonly_instance_fields_must_be_m_camelCase.symbols = readonly_instance_fields_group
+dotnet_naming_rule.readonly_instance_fields_must_be_m_camelCase.style = instance_field_style
+dotnet_naming_rule.readonly_instance_fields_must_be_m_camelCase.severity = error
+dotnet_naming_rule.readonly_instance_fields_must_be_m_camelCase.import_to_resharper = true
+
 dotnet_naming_rule.static_fields_must_be_s_camelCase.symbols = static_fields_group
 dotnet_naming_rule.static_fields_must_be_s_camelCase.style = static_field_style
 dotnet_naming_rule.static_fields_must_be_s_camelCase.severity = error
+
+dotnet_naming_rule.static_readonly_fields_must_be_pascal_case.symbols = static_readonly_fields_group
+dotnet_naming_rule.static_readonly_fields_must_be_pascal_case.style = pascal_case_style
+dotnet_naming_rule.static_readonly_fields_must_be_pascal_case.severity = error
+dotnet_naming_rule.static_readonly_fields_must_be_pascal_case.import_to_resharper = true
 
 dotnet_naming_rule.constants_must_be_pascal_case.symbols = constants_group
 dotnet_naming_rule.constants_must_be_pascal_case.style = pascal_case_style
@@ -121,3 +159,4 @@ dotnet_naming_rule.constants_must_be_pascal_case.severity = error
 dotnet_naming_rule.types_and_methods_must_be_pascal_case.symbols = general_types_group
 dotnet_naming_rule.types_and_methods_must_be_pascal_case.style = pascal_case_style
 dotnet_naming_rule.types_and_methods_must_be_pascal_case.severity = error
+

@@ -39,6 +39,19 @@ namespace getopt.net {
         }
 
         /// <summary>
+        /// Creates a failure for a parameter file which can't be expanded safely.
+        /// </summary>
+        /// <param name="path">The parameter file that caused the failure.</param>
+        /// <param name="msg">A brief description of the error.</param>
+        /// <returns>An exception classified as a parameter-file failure for typed adapters.</returns>
+        internal static ParseException ForParamFile(string path, string msg) => new(path, msg) { IsParamFileError = true };
+
+        /// <summary>
+        /// Gets whether expanding a parameter file failed, allowing adapters to classify errors without inspecting message text.
+        /// </summary>
+        internal bool IsParamFileError { get; private set; }
+
+        /// <summary>
         /// Gets whether a required argument was missing, allowing adapters to classify errors without inspecting message text.
         /// </summary>
         internal bool IsMissingArgument { get; }

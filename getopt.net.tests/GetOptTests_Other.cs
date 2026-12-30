@@ -31,7 +31,7 @@ namespace getopt.net.tests {
 
         [TestMethod]
         public void TestDisableAllExceptions() {
-            var getopt = new GetOpt { };
+            var getopt = new GetOpt();
 
             Assert.IsFalse(getopt.AllExceptionsDisabled);
             Assert.IsTrue(getopt.IgnoreEmptyAppArgs);
@@ -48,7 +48,7 @@ namespace getopt.net.tests {
 
         [TestMethod]
         public void TestEnableAllExceptions() {
-            var getopt = new GetOpt { };
+            var getopt = new GetOpt();
 
             Assert.IsFalse(getopt.AllExceptionsDisabled);
             Assert.IsTrue(getopt.IgnoreEmptyAppArgs);
@@ -66,10 +66,10 @@ namespace getopt.net.tests {
         [TestMethod]
         public void TestHelpGeneration() {
             var getopt = new GetOpt {
-                Options = new Option[] {
+                Options = [
                     new Option("help", ArgumentType.None, 'h', "Displays this help text."),
                     new Option("version", ArgumentType.None, 'v', "Displays the version of this program.")
-                }
+                ]
             };
 
             var helpText = getopt.GenerateHelpText();
@@ -81,10 +81,10 @@ namespace getopt.net.tests {
         [TestMethod]
         public void TestHelpGeneration_WithConfig() {
             var getopt = new GetOpt {
-                Options = new Option[] {
+                Options = [
                     new Option("help", ArgumentType.None, 'h', "Displays this help text."),
                     new Option("version", ArgumentType.None, 'v', "Displays the version of this program.")
-                }
+                ]
             };
 
             var helpText = getopt.GenerateHelpText(new HelpTextConfig {
@@ -104,10 +104,10 @@ namespace getopt.net.tests {
         [TestMethod]
         public void TestHelpGeneration_WithCopyright() {
             var getopt = new GetOpt {
-                Options = new Option[] {
+                Options = [
                     new Option("help", ArgumentType.None, 'h', "Displays this help text."),
                     new Option("version", ArgumentType.None, 'v', "Displays the version of this program.")
-                }
+                ]
             };
 
             var helpText = getopt.GenerateHelpText(new HelpTextConfig {
@@ -132,10 +132,10 @@ namespace getopt.net.tests {
         [TestMethod]
         public void TestHelpGeneration_WithConfig_WithCopyright_WithWindowsConvention() {
             var getopt = new GetOpt {
-                Options = new Option[] {
+                Options = [
                     new Option("help", ArgumentType.None, 'h', "Displays this help text."),
                     new Option("version", ArgumentType.None, 'v', "Displays the version of this program.")
-                }
+                ]
             };
 
             var helpText = getopt.GenerateHelpText(new HelpTextConfig {
@@ -166,10 +166,10 @@ namespace getopt.net.tests {
         [TestMethod]
         public void TestHelpGeneration_WithConfig_WithCopyright_WithPowershellConvention() {
             var getopt = new GetOpt {
-                Options = new Option[] {
+                Options = [
                     new Option("help", ArgumentType.None, 'h', "Displays this help text."),
                     new Option("version", ArgumentType.None, 'v', "Displays the version of this program.")
-                }
+                ]
             };
 
             var helpText = getopt.GenerateHelpText(new HelpTextConfig {
@@ -192,7 +192,7 @@ namespace getopt.net.tests {
             Assert.IsTrue(helpText.Contains("getopt.net reference"));
             Assert.IsTrue(helpText.Contains("1.0.0"));
             Assert.IsTrue(helpText.Contains("This is a footer text."));
-            Assert.IsTrue(helpText.Contains("©"));
+            Assert.IsTrue(helpText.Contains('©'));
             Assert.IsTrue(helpText.Contains("2021"));
             Assert.IsTrue(helpText.Contains("Simon Cahill"));
         }

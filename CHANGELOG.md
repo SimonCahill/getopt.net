@@ -1,5 +1,20 @@
 # getop.net changelog
 
+# v1.2.1
+
+## Security and robustness fixes
+These change the results of existing `GetOpt` code for the inputs described.
+
+ - Empty arguments no longer end parsing and silently discard the rest of the input. They are returned as operands after `--` or when `ShortOpts` begins with `-`, and skipped otherwise.
+ - Empty lines and comments in parameter files are skipped instead of ending parsing.
+ - Parameter files which reference themselves now raise a `ParseException` instead of crashing or never finishing. Each parser reads at most 256 files and 16 Mi characters.
+ - Repeated short flags such as `-vv` no longer throw `IndexOutOfRangeException`.
+ - The `ShortOpts` mode prefix, `:` and `;` are no longer accepted as options.
+ - A short option missing its argument is consumed, so `IgnoreMissingArgument` no longer causes an infinite loop.
+ - A second `--` is returned as an operand. Options from parameter files are still parsed when `--` follows the file reference.
+ - Colons inside option values are preserved when Windows conventions are enabled; `--url=C:\a` no longer becomes `C=\a`.
+ - `POSIXLY_CORRECT` and the `+` prefix no longer discard arguments after an option's value. The first operand ends option parsing, and it and all remaining arguments are returned as `NonOptChar`. A `-` prefix takes precedence over `POSIXLY_CORRECT`.
+
 # v1.2.0
 Version 1.2.0 adds optional typed C# APIs alongside the existing getopt API.
 

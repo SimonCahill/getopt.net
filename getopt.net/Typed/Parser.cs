@@ -83,6 +83,7 @@ public sealed class Parser<T> where T: class, new() {
                                                                       misspelt.Command, misspelt.Command, misspelt.PossibleCommands),
                     CommandNotFoundException unknown => new ParseError(ParseErrorKind.UnknownCommand, exception.Message,
                                                                       unknown.Command, unknown.Command, unknown.PossibleCommands),
+                    { IsParamFileError: true } => new ParseError(ParseErrorKind.InvalidParameterFile, exception.Message, value: exception.Option),
                     _ => new ParseError(exception.IsMissingArgument ? ParseErrorKind.MissingArgument : ParseErrorKind.UnknownOption,
                                         exception.Message, exception.Option, exception.IsMissingArgument ? null : exception.Option)
                 };

@@ -1,6 +1,8 @@
 ﻿namespace getopt.net {
 
+    using System.Collections.Generic;
     using System.IO;
+    using System.Text;
     using System.Text.RegularExpressions;
 
     /// <summary>
@@ -103,6 +105,35 @@
         private string[] m_appArgs = Array.Empty<string>();
 
         /// <summary>
+        /// The most parameter files a single parser will expand. Bounds files which repeatedly reference each other.
+        /// </summary>
+        private const int MaxParamFiles = 256;
+
+        /// <summary>
+        /// The most characters a single parser will read from all parameter files together.
+        /// </summary>
+        private const int MaxParamFileCharacters = 16 * 1024 * 1024;
+
+        /// <summary>
+        /// Regions of the input buffer which came from parameter files, in ascending order.
+        /// </summary>
+        private readonly List<ParamFileRegion> m_paramFileRegions = new();
+
+        /// <summary>
+        /// Operands held back until the options from already referenced parameter files have been parsed.
+        /// </summary>
+        private readonly List<string> m_deferredOperands = new();
+
+        /// <summary>
+        /// Counts the parameter files expanded so far, including repeated references to the same file.
+        /// </summary>
+        private int m_paramFileCount;
+        /// <summary>
+        /// Counts the characters read so far from all parameter files, including skipped lines.
+        /// </summary>
+        private int m_paramFileCharacters;
+
+        /// <summary>
         /// Gets or sets the arguments to parse.
         /// </summary>
         /// <remarks>
@@ -111,7 +142,11 @@
         /// </remarks>
         public string[] AppArgs {
             get => m_appArgs;
-            set => m_appArgs = value;
+            set {
+                m_appArgs = value;
+                m_paramFileRegions.Clear();
+                m_deferredOperands.Clear();
+            }
         }
 
         /// <summary>
@@ -121,9 +156,13 @@
         public bool OnlyShortOpts { get; set; } = false;
 
         /// <summary>
-        /// Gets or sets whether an empty input element ends the current parse call instead of throwing.
+        /// Gets or sets whether empty input elements are accepted instead of throwing.
         /// Default: <code  >true</code>
         /// </summary>
+        /// <remarks>
+        /// Accepted empty strings are returned as operands after parsing has stopped, or when <see cref="ShortOpts"/> begins with '-'.
+        /// Otherwise they are skipped. They never end parsing.
+        /// </remarks>
         public bool IgnoreEmptyOptions { get; set; } = true;
 
         /// <summary>
@@ -196,6 +235,11 @@
         ///    - i.e. to accept Windows-convention arguments, <see cref="AllowWindowsConventions"/> must be enabled
         ///    - to accept Powershell-convention arguments, <see cref="AllowPowershellConventions"/> must be enabled
         ///  - paramfile arguments (`@/path/to/file`) may be added in addition to any other arguments!
+        ///  - empty lines and lines beginning with '#' are skipped.
+        ///  - files may reference other files, but not themselves. At most 256 files and 16 Mi characters are read per parser.
+        ///
+        /// Whoever supplies the arguments chooses which files are read, and their contents can appear in results.
+        /// Do not enable this in privileged applications which accept arguments from untrusted users.
         /// </remarks>
         public bool AllowParamFiles { get; set; } = false;
 
@@ -291,9 +335,9 @@
         /// <summary>
         /// Checks whether the active short-option specification or POSIXLY_CORRECT enables the engine's POSIX stop condition.
         /// </summary>
-        /// <returns>True when the active specification starts with a plus sign or POSIXLY_CORRECT is present.</returns>
-        /// <remarks>The current engine consults this condition when consuming a separate required option value.</remarks>
-        protected bool MustStopParsing() => ActiveShortOpts?.Length > 0 && ActiveShortOpts[0] == '+' || Environment.GetEnvironmentVariable("POSIXLY_CORRECT") is not null;
+        /// <returns>True when the active specification starts with a plus sign, or POSIXLY_CORRECT is present and the specification doesn't start with a minus sign.</returns>
+        /// <remarks>When true, the first operand and everything after it are returned as <see cref="NonOptChar"/>.</remarks>
+        protected bool MustStopParsing() => !MustReturnChar1() && (ActiveShortOpts?.Length > 0 && ActiveShortOpts[0] == '+' || Environment.GetEnvironmentVariable("POSIXLY_CORRECT") is not null);
 
         /// <summary>
         /// Gets the next option in the list.
@@ -302,7 +346,7 @@
         /// <returns>
         /// A short alias or long-option identifier, -1 at the end of input, or an error/operand sentinel.
         /// Ignored unknown options return <see cref="InvalidOptChar"/>; ignored missing values return <see cref="MissingArgChar"/>.
-        /// Operands return <see cref="NonOptChar"/> in in-order or post-double-dash mode and <see cref="InvalidOptChar"/> otherwise.
+        /// Operands return <see cref="NonOptChar"/> in in-order, POSIX or post-double-dash mode and <see cref="InvalidOptChar"/> otherwise.
         /// </returns>
         /// <exception cref="ParseException">A nonignored input error or an invalid parser configuration is encountered.</exception>
         /// <exception cref="CommandMisspeltException">An unknown command has plausible spelling suggestions and invalid options are not ignored.</exception>
@@ -320,31 +364,53 @@
 
             outOptArg = null; // pre-set this here so we don't have to set it during every condition
 
-            if (CurrentIndex >= AppArgs.Length) { return -1; }
+            // Tokens which produce no result are consumed iteratively, so input length cannot exhaust the stack.
+            while (true) {
+                if (CurrentIndex >= AppArgs.Length) {
+                    if (m_deferredOperands.Count == 0) { return -1; }
 
-            if (string.IsNullOrEmpty(AppArgs[m_currentIndex])) {
-                if (!IgnoreEmptyOptions) {
-                    throw new ParseException("Encountered null or empty argument!");
-                } else { return -1; }
-            } else if (DoubleDashStopsParsing && AppArgs[CurrentIndex].Equals(DoubleDash, StringComparison.InvariantCultureIgnoreCase)) {
-                m_currentIndex++;
-                StopParsingOptions = true;
-                return GetNextOpt(out outOptArg);
-            }
+                    BeginOperands(CurrentIndex);
+                    continue;
+                }
 
-            // Check here if StopParsingOptions is true
-            // if so, then simply return NonOptChar and set outOptArg to the value of the argument
-            if (StopParsingOptions) {
-                outOptArg = AppArgs[CurrentIndex];
-                m_currentIndex++;
-                return NonOptChar;
-            }
+                var token = AppArgs[CurrentIndex];
+                if (string.IsNullOrEmpty(token)) {
+                    m_currentIndex++;
+                    if (!IgnoreEmptyOptions) { throw new ParseException("Encountered null or empty argument!"); }
 
-            // Now check if the current argument is a paramfile argument
-            if (IsParamFileArg(AppArgs[CurrentIndex], out var paramFile) && paramFile is not null) {
-                ReadParamFile(new FileInfo(paramFile));
-                m_currentIndex++;
-                return GetNextOpt(out outOptArg); // We don't need to pass this back to the application. Instead just continue on
+                    // An empty string is a legitimate operand wherever operands are reported in order.
+                    if (token is not null && (StopParsingOptions || MustReturnChar1())) {
+                        outOptArg = token;
+                        return NonOptChar;
+                    }
+
+                    continue;
+                }
+
+                // Once parsing has stopped, everything is returned verbatim; this includes any further double dashes.
+                if (StopParsingOptions) {
+                    outOptArg = token;
+                    m_currentIndex++;
+                    return NonOptChar;
+                }
+
+                if (DoubleDashStopsParsing && token.Equals(DoubleDash, StringComparison.Ordinal)) {
+                    m_currentIndex++;
+                    BeginOperands(CurrentIndex - 1);
+                    continue;
+                }
+
+                // Parameter files aren't passed back to the application.
+                if (IsParamFileArg(token, out var paramFile) && paramFile is not null) {
+                    try {
+                        ReadParamFile(new FileInfo(paramFile));
+                    } finally {
+                        m_currentIndex++; // a caller continuing after an error must not read the same file again
+                    }
+                    continue;
+                }
+
+                break;
             }
 
             if (IsLongOption(AppArgs[m_currentIndex]) && !OnlyShortOpts) {
@@ -367,10 +433,40 @@
                 throw new ParseException(AppArgs[CurrentIndex], "Unexpected option argument!");
             }
 
+            if (!isOptionLike && MustStopParsing()) {
+                BeginOperands(CurrentIndex);
+                return GetNextOpt(out outOptArg);
+            }
+
             outOptArg = currentArg;
             m_currentIndex++;
 
             return MustReturnChar1() ? NonOptChar : InvalidOptChar;
+        }
+
+        /// <summary>
+        /// Treats the input from the current index onwards as operands.
+        /// </summary>
+        /// <remarks>
+        /// Parameter files are appended to the input, so their options may still follow.
+        /// In that case the operands are held back until those options have been parsed.
+        /// </remarks>
+        /// <param name="stoppingIndex">Index of the double dash or operand which ended option parsing.</param>
+        private void BeginOperands(int stoppingIndex) {
+            var regionIndex = m_paramFileRegions.FindIndex(region => region.Start > stoppingIndex);
+            var args = m_appArgs.ToList();
+            if (regionIndex == -1) {
+                args.InsertRange(CurrentIndex, m_deferredOperands);
+                m_deferredOperands.Clear();
+                StopParsingOptions = true;
+            } else {
+                var count = m_paramFileRegions[regionIndex].Start - CurrentIndex;
+                m_deferredOperands.AddRange(args.GetRange(CurrentIndex, count));
+                args.RemoveRange(CurrentIndex, count);
+                for (var i = regionIndex; i < m_paramFileRegions.Count; i++) { m_paramFileRegions[i].Start -= count; }
+            }
+
+            m_appArgs = args.ToArray();
         }
 
         /// <summary>
@@ -495,13 +591,13 @@
                 return new CommandOption(optChar);
             }
 
-            if (bool.TryParse(optArg, out bool outBool)) {
+            if (bool.TryParse(optArg, out var outBool)) {
                 return new CommandOption(optChar, outBool);
-            } else if (double.TryParse(optArg, out double outDouble)) {
+            } else if (double.TryParse(optArg, out var outDouble)) {
                 return new CommandOption(optChar, outDouble);
-            } else if (float.TryParse(optArg, out float outFloat)) {
+            } else if (float.TryParse(optArg, out var outFloat)) {
                 return new CommandOption(optChar, outFloat);
-            } else if (int.TryParse(optArg, out int outInt)) {
+            } else if (int.TryParse(optArg, out var outInt)) {
                 return new CommandOption(optChar, outInt);
             }
 
@@ -554,11 +650,6 @@
                     if (optArg != null) { break; }
 
                     optArg = AppArgs[CurrentIndex + 1];
-                    if (MustStopParsing()) { // POSIX behaviour desired
-                        m_currentIndex = AppArgs.Length;
-                        break;
-                    }
-
                     ++m_currentIndex;
                     break;
                 case ArgumentType.Optional:
@@ -599,15 +690,9 @@
             }
 
             arg = AppArgs[CurrentIndex + 1];
-
-            if (MustStopParsing()) {
-                m_currentIndex = AppArgs.Length; // POSIX behaviour desired
-            } else {
-                incrementCurrentIndex = true;
-            }
+            incrementCurrentIndex = true;
 
             return true;
-
         }
 
         /// <summary>
@@ -631,7 +716,7 @@
 
                     switch (type) {
                         default:
-                            if (AppArgs[CurrentIndex].Length > AppArgs[CurrentIndex].IndexOf(curOpt) + 1) {
+                            if (AppArgs[CurrentIndex].Length > m_optPosition + 1) {
                                 m_optPosition++;
                                 return curOpt;
                             }
@@ -642,11 +727,10 @@
                             break;
                         case ArgumentType.Required:
                             if (!TryGetArgumentForShortOption(ref optArg, out incrementCurrentIndex)) {
-                                if (IgnoreMissingArgument) {
-                                    if (incrementCurrentIndex) { m_currentIndex++; }
-                                    return MissingArgChar;
-                                }
-                                else { throw new ParseException(curOpt.ToString(), "Missing argument for option!", true); }
+                                // Consume the option, otherwise the next call would report it again.
+                                ResetOptPosition();
+                                m_currentIndex++;
+                                return IgnoreMissingArgument ? MissingArgChar : throw new ParseException(curOpt.ToString(), "Missing argument for option!", true);
                             }
                             if (incrementCurrentIndex) { m_currentIndex++; }
                             break;
@@ -670,7 +754,9 @@
         /// <exception cref="ParseException">If ignoring errors is disabled (default) and an error occurs during parsing.</exception>
         protected ArgumentType? ShortOptRequiresArg(char shortOpt) {
             if (ActiveShortOpts is not null && !string.IsNullOrEmpty(ActiveShortOpts)) {
-                var posInStr = ActiveShortOpts.IndexOf(shortOpt);
+                // The mode prefix and argument markers are syntax, not declared options.
+                var firstOption = ActiveShortOpts[0] == '+' || ActiveShortOpts[0] == '-' ? 1 : 0;
+                var posInStr = shortOpt == ':' || shortOpt == ';' ? -1 : ActiveShortOpts.IndexOf(shortOpt, firstOption);
                 if (posInStr == -1) {
                     goto CheckLongOpt;
                 }
@@ -720,29 +806,22 @@
         protected bool HasArgumentInOption(out string optName, out string? argVal) {
             var curArg = AppArgs[CurrentIndex];
 
+            // Only the first separator is syntax; any later ones belong to the value, e.g. --url=C:\path or /url:key=value
+            var separator = ArgumentSplitter().Match(curArg);
+            var separatorIndex = separator.Success ? separator.Index : -1;
             if (AllowWindowsConventions) {
-                // if we're allowing Windows conventions, we have to replace
-                // the first occurrence of ':' in the arg string with '='
-                var indexOfSeparator = curArg.IndexOf(WinArgSeparator);
-                if (indexOfSeparator != -1) {
-                    curArg = $"{ curArg.Substring(0, indexOfSeparator) }{ GnuArgSeparator }{ curArg.Substring(indexOfSeparator + 1) }";
-                }
+                var windowsIndex = curArg.IndexOf(WinArgSeparator);
+                if (windowsIndex != -1 && (separatorIndex == -1 || windowsIndex < separatorIndex)) { separatorIndex = windowsIndex; }
             }
 
-            var splitString = ArgumentSplitter().Split(curArg);
-
-            if (splitString.Length == 1) {
+            if (separatorIndex == -1) {
                 optName = StripDashes(true); // we can set this to true, because this method will only ever be called for long opts
                 argVal = null;
                 return false;
             }
 
-            optName = splitString[0];
-#if NET6_0_OR_GREATER
-            argVal = string.Join("", splitString[2..]);
-#else
-            argVal = string.Join("", splitString.Skip(2));
-#endif
+            optName = curArg.Substring(0, separatorIndex);
+            argVal = curArg.Substring(separatorIndex + 1);
             return true;
         }
 
@@ -878,22 +957,94 @@
         /// <param name="paramFile">The file to read.</param>
         /// <remarks>
         /// File lines are appended after the original input rather than inserted at the reference token.
-        /// Empty and comment lines leave empty buffer slots, which are handled by the ordinary empty-input rules.
-        /// File I/O exceptions propagate to the caller.
+        /// Empty and comment lines are skipped. File I/O exceptions propagate to the caller.
         /// </remarks>
+        /// <exception cref="ParseException">The file references itself, directly or indirectly, or an expansion limit is exceeded.</exception>
         protected void ReadParamFile(FileInfo paramFile) {
-            if (paramFile == null || !paramFile.Exists) { return; }
+            if (paramFile is null || !paramFile.Exists) { return; }
 
-            var lastIndex = AppArgs.Length;
-            var lines = File.ReadAllLines(paramFile.FullName);
-            Array.Resize(ref m_appArgs, lines.Length + AppArgs.Length);
+            var path = paramFile.FullName;
+            var parent = m_paramFileRegions.LastOrDefault(region => region.Start <= CurrentIndex);
 
-            for (int i = lastIndex, j = 0; i < m_appArgs.Length && j < lines.Length; i++, j++) {
-                if (string.IsNullOrEmpty(lines[j].Trim())) { continue; }
-                if (lines[j].Trim()[0] == '#') { continue; }
-
-                m_appArgs[i] = lines[j];
+            for (var ancestor = parent; ancestor is not null; ancestor = ancestor.Parent) {
+                if (ancestor.Path == path) { throw ParseException.ForParamFile(path, "Parameter file references itself!"); }
             }
+
+            if (++m_paramFileCount > MaxParamFiles) {
+                throw ParseException.ForParamFile(path, $"More than {MaxParamFiles} parameter files were referenced!");
+            }
+
+            var lines = ReadParamFileLines(path);
+            if (lines.Count == 0) { return; }
+
+            m_paramFileRegions.Add(new ParamFileRegion(AppArgs.Length, path, parent));
+            m_appArgs = m_appArgs.Concat(lines).ToArray();
+        }
+
+        /// <summary>
+        /// Reads the arguments from a parameter file without exceeding the remaining character allowance.
+        /// </summary>
+        /// <param name="path">The file to read.</param>
+        /// <returns>All lines which are neither empty nor comments.</returns>
+        /// <remarks>The length is checked while reading, because devices and growing files don't report a usable size.</remarks>
+        private List<string> ReadParamFileLines(string path) {
+            var contents = new StringBuilder();
+            using (var reader = new StreamReader(path)) {
+                var buffer = new char[4096];
+                int count;
+                while ((count = reader.Read(buffer, 0, buffer.Length)) > 0) {
+                    m_paramFileCharacters += count;
+                    if (m_paramFileCharacters > MaxParamFileCharacters) {
+                        throw ParseException.ForParamFile(path, $"Parameter files exceed {MaxParamFileCharacters} characters!");
+                    }
+
+                    contents.Append(buffer, 0, count);
+                }
+            }
+
+            var lines = new List<string>();
+            using (var reader = new StringReader(contents.ToString())) {
+                while (reader.ReadLine() is { } line) {
+                    var trimmed = line.Trim();
+                    if (trimmed.Length > 0 && trimmed[0] != '#') { lines.Add(line); }
+                }
+            }
+
+            return lines;
+        }
+
+        /// <summary>
+        /// Records where a parameter file's arguments begin and which file referenced it.
+        /// </summary>
+        private sealed class ParamFileRegion {
+
+            /// <summary>
+            /// Records a region appended to the input buffer.
+            /// </summary>
+            /// <param name="start">Index of the region's first argument.</param>
+            /// <param name="path">Full path of the file which supplied the arguments.</param>
+            /// <param name="parent">Region containing the reference to this file, or null if it was referenced on the command line.</param>
+            internal ParamFileRegion(int start, string path, ParamFileRegion? parent) {
+                Start = start;
+                Path = path;
+                Parent = parent;
+            }
+
+            /// <summary>
+            /// Gets or sets the index of the first argument. Moves down when operands before the region are held back.
+            /// </summary>
+            internal int Start { get; set; }
+
+            /// <summary>
+            /// Gets the full path, which is compared with referenced files to detect cycles.
+            /// </summary>
+            internal string Path { get; }
+
+            /// <summary>
+            /// Gets the region which referenced this file, or null for the command line. Following parents yields all files being expanded.
+            /// </summary>
+            internal ParamFileRegion? Parent { get; }
+
         }
     }
 

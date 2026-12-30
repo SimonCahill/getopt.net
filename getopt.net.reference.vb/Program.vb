@@ -5,14 +5,23 @@ Imports System.IO
 
 Imports getopt.net
 
+''' <summary>
+''' Demonstrates legacy getopt parsing, command scopes, generated help and file input in Visual Basic.
+''' </summary>
 Module Program
 
+    ''' <summary>
+    ''' Declares the global help, version and input-file options.
+    ''' </summary>
     Dim _progOptions() As [Option] = {
         New [Option]("help", ArgumentType.None, "h"c, "Displays this help text."),
         New [Option]("version", ArgumentType.None, "v"c, "Displays the version of this program."),
         New [Option]("file", ArgumentType.Required, "f"c, "Reads a file back to stdout.")
     }
 
+    ''' <summary>
+    ''' Declares the configuration command and the action flags valid after it is selected.
+    ''' </summary>
     Dim _commands() As MainCommand = {
         New MainCommand With {
             .Name = "config",
@@ -25,8 +34,19 @@ Module Program
         }
     }
 
+    ''' <summary>
+    ''' Declares global short aliases, including an optional-value option without a long counterpart.
+    ''' </summary>
     Dim _progShortOptions As String = "hvf:t;" ' the last option isn't an error!
 
+    ''' <summary>
+    ''' Parses the sample CLI and either handles configuration actions or prints a file.
+    ''' </summary>
+    ''' <param name="args">The command-line tokens passed to the sample application.</param>
+    ''' <remarks>
+    ''' Sets exit code 1 for a missing action or file, 2 for a nonexistent file, and 3 for an unknown command.
+    ''' Other parser and file-access failures propagate.
+    ''' </remarks>
     Sub Main(args As String())
         Dim getopt = New GetOpt With {
             .AppArgs = args,
@@ -111,6 +131,10 @@ Module Program
         Console.WriteLine(File.ReadAllText(fileToRead))
     End Sub
 
+    ''' <summary>
+    ''' Writes configured options, command help and application metadata to standard output.
+    ''' </summary>
+    ''' <param name="getopt">The configured parser whose declarations are rendered.</param>
     Sub PrintHelp(getopt As GetOpt)
         Console.WriteLine(getopt.GenerateHelpText(New HelpTextConfig With {
             .ApplicationName = "getopt.net reference (VB)",
@@ -121,6 +145,9 @@ Module Program
         }))
     End Sub
 
+    ''' <summary>
+    ''' Writes the Visual Basic reference application version to standard output.
+    ''' </summary>
     Sub PrintVersion()
         Console.WriteLine("myapp (VB) v1.1.0")
     End Sub

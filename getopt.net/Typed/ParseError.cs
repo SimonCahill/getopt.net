@@ -35,7 +35,12 @@ public enum ParseErrorKind {
     /// <summary>
     /// A non-option argument has no capture property.
     /// </summary>
-    UnexpectedArgument
+    UnexpectedArgument,
+
+    /// <summary>
+    /// A parameter file references itself or exceeds an expansion limit.
+    /// </summary>
+    InvalidParameterFile
 
 }
 

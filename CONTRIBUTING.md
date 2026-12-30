@@ -31,6 +31,50 @@ Git operations can then use the repository's SSH remote with the mounted configu
 
 Oh My Zsh is pinned through `OH_MY_ZSH_COMMIT` in `.devcontainer/Dockerfile`. Update that revision and rebuild the container to upgrade it.
 
+# Code layout and documentation
+
+The library has one token parser and two typed declaration front ends:
+
+| Area | Responsibility |
+| --- | --- |
+| `getopt.net/GetOpt.cs` | Stateful token consumption, option conventions, command selection, parameter-file expansion and spelling suggestions. |
+| `Option`, `MainCommand`, `ArgumentType` | Legacy declarations consumed by the token parser. Short aliases also serve as return values; long options may use larger integer identifiers. |
+| `Extensions.cs`, `HelpTextConfig` | Option lookup, short-option string generation and shared help rendering. Typed help supplies alias metadata to omit synthetic identifiers. |
+| `CommandOption`, parser exceptions | Legacy result representation and errors. The typed API reads raw string arguments instead of using legacy type inference. |
+| `Typed/ParserBuilder`, `CliAttributes`, `CommandLine` | Fluent property selectors and attribute discovery, both producing the same internal declarations. |
+| `Typed/ModelDefinition` | Validates model construction, property access and scope uniqueness, then compiles declarations into a reusable schema. |
+| `Typed/OptionBinding` | Converts individual values using invariant culture and assigns scalars or copies and appends collections. |
+| `Typed/Parser`, `ParserSettings`, `ParseError` | Creates fresh invocation state, adapts token results, checks required option presence and exposes structured input errors. |
+| `getopt.net.tests` | Regression coverage for legacy behavior, protected helpers, command scopes and equivalent typed declarations. Fixture documentation identifies intentionally invalid models. |
+| `getopt.net.reference.cs`, `getopt.net.reference.vb` | Small legacy-API applications demonstrating help, version output, file reading and command actions. |
+
+A typed parse flows from declarations to a compiled schema, then to a fresh `GetOpt` engine and fresh model instances.
+The engine owns a copy of the argument array. Selecting a command changes the active schema, and only that command's model is constructed.
+Conversions happen before property assignment so application setter failures are not mistaken for invalid input.
+Required option presence is checked for the root and selected command before the completed model is returned.
+
+Public APIs use XML summaries, parameter descriptions, return values and exception contracts.
+Internal members describe ownership, validation and parsing invariants; tests describe their scenario and expected behavior.
+Keep comments aligned with the actual implementation, especially the legacy parser's mutable input and sentinel-based results.
+When changing behavior, update both the relevant XML documentation and the usage examples in `README.md`.
+
+The library project generates XML documentation alongside each target assembly, and the package includes those XML files.
+Run `dotnet build getopt.net.sln --configuration Release -p:GenerateDocumentationFile=true` to check documentation across the library, tests and reference applications.
+The existing `Doxyfile` recursively reads library source, includes private and internal implementation details, and writes HTML under the ignored `docs/` directory.
+Run `doxygen Doxyfile` when Doxygen is installed to generate that reference locally.
+
+## Development and build configuration
+
+The devcontainer's JSON stays declarative: `build` selects the local Dockerfile and limits its build context to `.devcontainer`;
+`remoteUser` and `updateRemoteUserUID` keep editor processes and mounted files under the host user's identity;
+`init` enables process reaping; `mounts` exposes the host SSH directory read-only; and `postCreateCommand` restores the mounted solution.
+VS Code customizations install C# support and select Zsh for integrated terminals. The Dockerfile and `.zshrc` document the image and shell setup inline.
+
+The existing build workflow first checks that the package version differs from the relevant comparison revision,
+then restores, builds and tests on Linux, macOS and Windows. The Linux job creates the package consumed by the NuGet publishing job.
+Publishing is restricted to pushes to the upstream repository's `master` branch. CodeQL runs separately for static analysis.
+VS Code task and launch files provide local build, pack, documentation and reference-application shortcuts; they do not replace the CI commands.
+
 # Reporting Issues
 
 No piece of software is perfect, much less any software I've written.<br >

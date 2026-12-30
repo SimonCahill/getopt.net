@@ -4,8 +4,19 @@ namespace getopt.net.reference.cs {
 
     using System.IO;
 
+    /// <summary>
+    /// Demonstrates legacy getopt parsing, command scopes, generated help and file input in C#.
+    /// </summary>
     internal class Program {
 
+        /// <summary>
+        /// Parses the sample CLI and either handles configuration actions or prints a file.
+        /// </summary>
+        /// <param name="args">Command-line tokens passed to the sample application.</param>
+        /// <returns>Zero for success, one for a missing action or file argument, two for a nonexistent file, and three for an unknown command.</returns>
+        /// <remarks>
+        /// Unknown-command errors are handled explicitly; other parser and file-access failures propagate.
+        /// </remarks>
         static int Main(string[] args) {
             var getopt = new GetOpt {
                 AppArgs = args,
@@ -92,6 +103,10 @@ namespace getopt.net.reference.cs {
             return 0;
         }
 
+        /// <summary>
+        /// Writes the sample's global options, commands and application metadata to standard output.
+        /// </summary>
+        /// <param name="getopt">The configured parser whose declarations are rendered.</param>
         static void PrintHelp(GetOpt getopt) {
             Console.WriteLine(getopt.GenerateHelpText(new HelpTextConfig {
                 ApplicationName = "getopt.net reference",
@@ -104,6 +119,9 @@ namespace getopt.net.reference.cs {
             }));
         }
 
+        /// <summary>
+        /// Writes the reference application's version to standard output.
+        /// </summary>
         static void PrintVersion() {
             Console.WriteLine("myapp v1.1.0");
         }

@@ -1,12 +1,12 @@
-﻿namespace getopt.net.tests { 
+﻿namespace getopt.net.tests {
 
     [TestClass]
     public class GetOptTests_Inherited: GetOpt {
 
-        public static string ShortOpts1 = "hv";
-        public static string ShortOpts2 = "hc:v";
-        public static string ShortOpts3 = "hc:vL:";
-        public static string ShortOpts4 = "h c:vL:";
+        public static string s_shortOpts1 = "hv";
+        public static string s_shortOpts2 = "hc:v";
+        public static string s_shortOpts3 = "hc:vL:";
+        public static string s_shortOpts4 = "h c:vL:";
 
         [TestMethod]
         public void TestIsShortOption() {
@@ -101,7 +101,7 @@
         public void TestMustStopParsing() {
             m_currentIndex = 0;
             ShortOpts = "+abcde:";
-            AppArgs = new[] { "-abcdeTEST" };
+            AppArgs = ["-abcdeTEST"];
 
             Assert.IsTrue(MustStopParsing());
         }
@@ -109,8 +109,8 @@
         [TestMethod]
         public void TestMustReturnChar1() {
             m_currentIndex = 0;
+            AppArgs = ["-abcdeTEST"];
             ShortOpts = "-abcde:";
-            AppArgs = new[] { "-abcdeTEST" };
 
             Assert.IsTrue(MustReturnChar1());
         }
@@ -153,14 +153,18 @@
             Assert.AreEqual(3, ArgumentSplitter().Split(TestString7).Length);
             Assert.AreEqual(3, ArgumentSplitter().Split(TestString8).Length);
 
-            Assert.AreEqual(2, ArgumentSplitter().Split(TestString1).Where(x => !string.IsNullOrEmpty(x) && !string.IsNullOrWhiteSpace(x) && x != "=").Count());
-            Assert.AreEqual(2, ArgumentSplitter().Split(TestString2).Where(x => !string.IsNullOrEmpty(x) && !string.IsNullOrWhiteSpace(x) && x != "=").Count());
-            Assert.AreEqual(2, ArgumentSplitter().Split(TestString3).Where(x => !string.IsNullOrEmpty(x) && !string.IsNullOrWhiteSpace(x) && x != "=").Count());
-            Assert.AreEqual(2, ArgumentSplitter().Split(TestString4).Where(x => !string.IsNullOrEmpty(x) && !string.IsNullOrWhiteSpace(x) && x != "=").Count());
-            Assert.AreEqual(2, ArgumentSplitter().Split(TestString5).Where(x => !string.IsNullOrEmpty(x) && !string.IsNullOrWhiteSpace(x) && x != "=").Count());
-            Assert.AreEqual(2, ArgumentSplitter().Split(TestString6).Where(x => !string.IsNullOrEmpty(x) && !string.IsNullOrWhiteSpace(x) && x != "=").Count());
-            Assert.AreEqual(2, ArgumentSplitter().Split(TestString7).Where(x => !string.IsNullOrEmpty(x) && !string.IsNullOrWhiteSpace(x) && x != "=").Count());
-            Assert.AreEqual(2, ArgumentSplitter().Split(TestString8).Where(x => !string.IsNullOrEmpty(x) && !string.IsNullOrWhiteSpace(x) && x != "=").Count());
+            Assert.AreEqual(2, ArgumentSplitter().Split(TestString2).Count(TestPred));
+            Assert.AreEqual(2, ArgumentSplitter().Split(TestString1).Count(TestPred));
+            Assert.AreEqual(2, ArgumentSplitter().Split(TestString3).Count(TestPred));
+            Assert.AreEqual(2, ArgumentSplitter().Split(TestString4).Count(TestPred));
+            Assert.AreEqual(2, ArgumentSplitter().Split(TestString5).Count(TestPred));
+            Assert.AreEqual(2, ArgumentSplitter().Split(TestString6).Count(TestPred));
+            Assert.AreEqual(2, ArgumentSplitter().Split(TestString7).Count(TestPred));
+            Assert.AreEqual(2, ArgumentSplitter().Split(TestString8).Count(TestPred));
+
+            return;
+
+            static bool TestPred(string x) => !string.IsNullOrEmpty(x) && !string.IsNullOrWhiteSpace(x) && x != "=";
         }
 
         [TestMethod]
@@ -203,16 +207,16 @@
                 "-1234", "--long"
             });
             AllowParamFiles = true;
-            AppArgs = new[] { $"@{ tmpFile }", "--test" };
+            AppArgs = [$"@{ tmpFile }", "--test"];
             ShortOpts = string.Empty;
-            Options = new[] {
+            Options = [
                 new Option("first", ArgumentType.None, '1'),
                 new Option("second", ArgumentType.None, '2'),
                 new Option("third", ArgumentType.None, '3'),
                 new Option("fourth", ArgumentType.None, '4'),
                 new Option("long", ArgumentType.None, '5'),
                 new Option("test", ArgumentType.None, 't')
-            };
+            ];
 
             ReadParamFile(new FileInfo(tmpFile));
             Assert.AreEqual(4, AppArgs.Length);
@@ -241,6 +245,49 @@
             optChar = (char)GetNextOpt(out optArg);
             Assert.AreEqual('5', optChar);
             Assert.IsNull(optArg);
+        }
+
+        /// <summary>
+        /// Verifies that comment lines are skipped without stopping parameter-file parsing.
+        /// </summary>
+        [TestMethod]
+        public void TestParseParamFileWithComments() {
+            var tmpFile = Path.GetTempFileName();
+            try {
+                File.WriteAllLines(tmpFile, [
+                    "# Leading comment",
+                    "-h",
+                    "  # Indented comment",
+                    "--config=settings.json",
+                    "--version",
+                    "# Trailing comment"
+                ]);
+                AllowParamFiles = true;
+                AppArgs = [$"@{tmpFile}"];
+                ShortOpts = string.Empty;
+                Options = [
+                    new Option("help", ArgumentType.None, 'h'),
+                    new Option("config", ArgumentType.Required, 'c'),
+                    new Option("version", ArgumentType.None, 'v')
+                ];
+
+                var optChar = (char)GetNextOpt(out var optArg);
+                Assert.AreEqual('h', optChar);
+                Assert.IsNull(optArg);
+
+                optChar = (char)GetNextOpt(out optArg);
+                Assert.AreEqual('c', optChar);
+                Assert.AreEqual("settings.json", optArg);
+
+                optChar = (char)GetNextOpt(out optArg);
+                Assert.AreEqual('v', optChar);
+                Assert.IsNull(optArg);
+
+                Assert.AreEqual(-1, GetNextOpt(out optArg));
+                Assert.IsNull(optArg);
+            } finally {
+                File.Delete(tmpFile);
+            }
         }
 
     }

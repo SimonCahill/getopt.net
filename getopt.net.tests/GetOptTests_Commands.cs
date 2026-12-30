@@ -20,8 +20,8 @@ namespace getopt.net.tests {
         [TestMethod]
         public void SelectsCommandAndParsesLongSubcommand() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "config", "--create" },
-                Commands = new[] { ConfigCommand }
+                AppArgs = ["config", "--create"],
+                Commands = [ConfigCommand]
             };
 
             Assert.AreEqual('c', (char)getopt.GetNextOpt(out var argument));
@@ -33,8 +33,8 @@ namespace getopt.net.tests {
         [TestMethod]
         public void ParsesShortSubcommandAndRequiredArgument() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "config", "-f", "settings.json" },
-                Commands = new[] { ConfigCommand }
+                AppArgs = ["config", "-f", "settings.json"],
+                Commands = [ConfigCommand]
             };
 
             Assert.AreEqual('f', (char)getopt.GetNextOpt(out var argument));
@@ -44,13 +44,13 @@ namespace getopt.net.tests {
         [TestMethod]
         public void ParsesOptionalSubcommandArgument() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "config", "--format=json" },
-                Commands = new[] {
+                AppArgs = ["config", "--format=json"],
+                Commands = [
                     new MainCommand(
                         "config",
-                        options: new[] { new Option("format", ArgumentType.Optional, 'F') }
+                        options: [new Option("format", ArgumentType.Optional, 'F')]
                     )
-                }
+                ]
             };
 
             Assert.AreEqual('F', (char)getopt.GetNextOpt(out var argument));
@@ -60,9 +60,9 @@ namespace getopt.net.tests {
         [TestMethod]
         public void ParsesGlobalOptionsOnlyBeforeCommand() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "--verbose", "config", "--create", "--verbose" },
-                Options = new[] { new Option("verbose", ArgumentType.None, 'v') },
-                Commands = new[] { ConfigCommand }
+                AppArgs = ["--verbose", "config", "--create", "--verbose"],
+                Options = [new Option("verbose", ArgumentType.None, 'v')],
+                Commands = [ConfigCommand]
             };
 
             Assert.AreEqual('v', (char)getopt.GetNextOpt(out _));
@@ -74,8 +74,8 @@ namespace getopt.net.tests {
         [TestMethod]
         public void CommandWithoutOptionsIsSelectedAndReturnsEndOfInput() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "status" },
-                Commands = new[] { new MainCommand("status", "Show status.") }
+                AppArgs = ["status"],
+                Commands = [new MainCommand("status", "Show status.")]
             };
 
             Assert.AreEqual(-1, getopt.GetNextOpt(out var argument));
@@ -86,8 +86,8 @@ namespace getopt.net.tests {
         [TestMethod]
         public void ConfiguredCommandsDoNotRequireACommand() {
             var getopt = new GetOpt {
-                AppArgs = Array.Empty<string>(),
-                Commands = new[] { ConfigCommand }
+                AppArgs = [],
+                Commands = [ConfigCommand]
             };
 
             Assert.AreEqual(-1, getopt.GetNextOpt(out _));
@@ -97,8 +97,8 @@ namespace getopt.net.tests {
         [TestMethod]
         public void UnknownCommandReturnsInvalidSentinelWhenIgnored() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "unknown" },
-                Commands = new[] { ConfigCommand },
+                AppArgs = ["unknown"],
+                Commands = [ConfigCommand],
                 IgnoreInvalidOptions = true
             };
 
@@ -109,8 +109,8 @@ namespace getopt.net.tests {
         [TestMethod]
         public void MisspeltCommandThrowsWithNearestSuggestions() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "cot" },
-                Commands = new[] { new MainCommand("cat"), new MainCommand("cut"), new MainCommand("status") },
+                AppArgs = ["cot"],
+                Commands = [new MainCommand("cat"), new MainCommand("cut"), new MainCommand("status")],
                 IgnoreInvalidOptions = false
             };
 
@@ -122,8 +122,8 @@ namespace getopt.net.tests {
         [TestMethod]
         public void TransposedCommandIsReportedAsMisspelt() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "conifg" },
-                Commands = new[] { ConfigCommand },
+                AppArgs = ["conifg"],
+                Commands = [ConfigCommand],
                 IgnoreInvalidOptions = false
             };
 
@@ -134,8 +134,8 @@ namespace getopt.net.tests {
         [TestMethod]
         public void UnrelatedCommandThrowsNotFound() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "xyz" },
-                Commands = new[] { ConfigCommand },
+                AppArgs = ["xyz"],
+                Commands = [ConfigCommand],
                 IgnoreInvalidOptions = false
             };
 
@@ -147,9 +147,9 @@ namespace getopt.net.tests {
         [TestMethod]
         public void CaseInsensitiveMatchingAppliesToCommandsAndLongOptions() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "--VERBOSE", "CONFIG", "--CREATE" },
-                Options = new[] { new Option("verbose", ArgumentType.None, 'v') },
-                Commands = new[] { ConfigCommand },
+                AppArgs = ["--VERBOSE", "CONFIG", "--CREATE"],
+                Options = [new Option("verbose", ArgumentType.None, 'v')],
+                Commands = [ConfigCommand],
                 CaseInsensitiveMatching = true
             };
 
@@ -161,8 +161,8 @@ namespace getopt.net.tests {
         [TestMethod]
         public void DefaultMatchingRemainsCaseSensitive() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "CONFIG" },
-                Commands = new[] { ConfigCommand },
+                AppArgs = ["CONFIG"],
+                Commands = [ConfigCommand],
                 IgnoreInvalidOptions = false
             };
 
@@ -176,10 +176,10 @@ namespace getopt.net.tests {
             try {
                 CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
                 var getopt = new GetOpt {
-                    AppArgs = new[] { "INSTALL", "--INPUT" },
-                    Commands = new[] {
+                    AppArgs = ["INSTALL", "--INPUT"],
+                    Commands = [
                         new MainCommand("install", options: new Option("input", ArgumentType.None, 'i'))
-                    },
+                    ],
                     CaseInsensitiveMatching = true
                 };
 
@@ -192,8 +192,8 @@ namespace getopt.net.tests {
         [TestMethod]
         public void ShortOptionsRemainCaseSensitive() {
             var getopt = new GetOpt {
-                AppArgs = new[] { "config", "-C" },
-                Commands = new[] { ConfigCommand },
+                AppArgs = ["config", "-C"],
+                Commands = [ConfigCommand],
                 CaseInsensitiveMatching = true
             };
 
@@ -203,13 +203,13 @@ namespace getopt.net.tests {
         [TestMethod]
         public void ParsesCommandOptionsUsingWindowsAndPowershellConventions() {
             var windows = new GetOpt {
-                AppArgs = new[] { "config", "/create" },
-                Commands = new[] { ConfigCommand },
+                AppArgs = ["config", "/create"],
+                Commands = [ConfigCommand],
                 AllowWindowsConventions = true
             };
             var powershell = new GetOpt {
-                AppArgs = new[] { "config", "-create" },
-                Commands = new[] { ConfigCommand },
+                AppArgs = ["config", "-create"],
+                Commands = [ConfigCommand],
                 AllowPowershellConventions = true
             };
 
@@ -221,10 +221,10 @@ namespace getopt.net.tests {
         public void ParsesCommandFromParameterFile() {
             var path = Path.GetTempFileName();
             try {
-                File.WriteAllLines(path, new[] { "config", "--purge" });
+                File.WriteAllLines(path, ["config", "--purge"]);
                 var getopt = new GetOpt {
-                    AppArgs = new[] { $"@{path}" },
-                    Commands = new[] { ConfigCommand },
+                    AppArgs = [$"@{path}"],
+                    Commands = [ConfigCommand],
                     AllowParamFiles = true
                 };
 
@@ -238,7 +238,7 @@ namespace getopt.net.tests {
         [TestMethod]
         public void HelpListsCommandsAndIndentedSubcommands() {
             var getopt = new GetOpt {
-                Commands = new[] { ConfigCommand }
+                Commands = [ConfigCommand]
             };
 
             var help = getopt.GenerateHelpText(new HelpTextConfig {
@@ -255,7 +255,7 @@ namespace getopt.net.tests {
 
         [TestMethod]
         public void HelpUsesConfiguredConventionForSubcommands() {
-            var getopt = new GetOpt { Commands = new[] { ConfigCommand } };
+            var getopt = new GetOpt { Commands = [ConfigCommand] };
 
             var help = getopt.GenerateHelpText(new HelpTextConfig {
                 ApplicationName = "myapp",
@@ -268,14 +268,14 @@ namespace getopt.net.tests {
         [TestMethod]
         public void CommandHelpWrapsDescriptionsWithinConfiguredWidth() {
             var getopt = new GetOpt {
-                Commands = new[] {
+                Commands = [
                     new MainCommand(
                         "config",
-                        options: new[] {
+                        options: [
                             new Option("create", ArgumentType.None, 'c', "Create a new application configuration with default values.")
-                        }
+                        ]
                     )
-                }
+                ]
             };
 
             var help = getopt.GenerateHelpText(new HelpTextConfig { ApplicationName = "app", MaxWidth = 50 });
